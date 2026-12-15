@@ -1,3 +1,86 @@
+from decimal import Decimal
+
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 
-# Create your tests here.
+from produtos.models import Produto
+from .models import ItemVenda, Venda
+from .services import EstoqueInsuficiente, registrar_venda
+
+
+class RegistrarVendaTests(TestCase):
+    def setUp(self):
+        self.usuario = get_user_model().objects.create_user("caixa", password="senha123")
+        self.arroz = Produto.objects.create(
+            nome="Arroz",
+            preco_custo=Decimal("4.00"),
+            preco_venda=Decimal("6.50"),
+            estoque=Decimal("10"),
+        )
+        self.banana = Produto.objects.create(
+            nome="Banana",
+            preco_custo=Decimal("5.00"),
+            preco_venda=Decimal("8.00"),
+            estoque=Decimal("5"),
+        )
+
+    def test_venda_baixa_o_estoque_de_todos_os_itens(self):
+        registrar_venda(
+            self.usuario,
+            "pix",
+            [(self.arroz.pk, Decimal("2")), (self.banana.pk, Decimal("1.5"))],
+        )
+
+        self.arroz.refresh_from_db()
+        self.banana.refresh_from_db()
+        self.assertEqual(self.arroz.estoque, Decimal("8"))
+        self.assertEqual(self.banana.estoque, Decimal("3.5"))
+
+    def test_total_da_venda(self):
+        venda = registrar_venda(
+            self.usuario,
+            "dinheiro",
+            [(self.arroz.pk, Decimal("2")), (self.banana.pk, Decimal("1.5"))],
+        )
+
+        # 2 x 6,50 + 1,5 x 8,00 = 13,00 + 12,00
+        self.assertEqual(venda.total, Decimal("25.00"))
+
+    def test_venda_por_peso_arredonda_o_subtotal_em_centavos(self):
+        self.banana.preco_venda = Decimal("7.99")
+        self.banana.save()
+
+        venda = registrar_venda(self.usuario, "pix", [(self.banana.pk, Decimal("0.250"))])
+
+        # 0,250 x 7,99 = 1,9975 -> 2,00
+        self.assertEqual(venda.total, Decimal("2.00"))
+
+    def test_preco_fica_gravado_no_item(self):
+        venda = registrar_venda(self.usuario, "pix", [(self.arroz.pk, Decimal("1"))])
+
+        self.arroz.preco_venda = Decimal("9.99")
+        self.arroz.save()
+
+        item = venda.itens.get()
+        self.assertEqual(item.preco_unitario, Decimal("6.50"))
+        self.assertEqual(venda.total, Decimal("6.50"))
+
+    def test_estoque_insuficiente_nao_grava_nada(self):
+        itens = [(self.arroz.pk, Decimal("2")), (self.banana.pk, Decimal("99"))]
+
+        with self.assertRaises(EstoqueInsuficiente):
+            registrar_venda(self.usuario, "pix", itens)
+
+        self.arroz.refresh_from_db()
+        self.banana.refresh_from_db()
+        # o arroz era válido, mas a venda toda foi desfeita
+        self.assertEqual(self.arroz.estoque, Decimal("10"))
+        self.assertEqual(self.banana.estoque, Decimal("5"))
+        self.assertEqual(Venda.objects.count(), 0)
+        self.assertEqual(ItemVenda.objects.count(), 0)
+
+    def test_pode_vender_exatamente_o_que_resta_em_estoque(self):
+        registrar_venda(self.usuario, "pix", [(self.arroz.pk, Decimal("10"))])
+
+        self.arroz.refresh_from_db()
+        self.assertEqual(self.arroz.estoque, Decimal("0"))
