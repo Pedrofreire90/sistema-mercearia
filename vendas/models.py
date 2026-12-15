@@ -4,10 +4,17 @@ from django.db import models
 from produtos.models import Produto
 
 class Venda(models.Model):
-    FORMAS = [("dinheiro", "Dinheiro"), ("pix", "Pix"), ("cartao", "Cartão")]
+    FORMAS = [("dinheiro", "Dinheiro"), ("pix", "Pix"), ("cartao", "Cartão"),("fiado", "Fiado")]
 
     data = models.DateTimeField(auto_now_add=True)
     usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    cliente = models.ForeignKey(
+        "clientes.Cliente",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="vendas",
+    )
     forma_pagamento = models.CharField(max_length=10, choices=FORMAS)
 
     @property

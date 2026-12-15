@@ -2,10 +2,10 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
-
+from clientes.models import Cliente, PagamentoFiado
 from produtos.models import Produto
 from .models import ItemVenda, Venda
-from .services import EstoqueInsuficiente, registrar_venda
+from .services import EstoqueInsuficiente, registrar_venda, FiadoInvalido, LimiteExcedido
 
 
 class RegistrarVendaTests(TestCase):
@@ -84,3 +84,59 @@ class RegistrarVendaTests(TestCase):
 
         self.arroz.refresh_from_db()
         self.assertEqual(self.arroz.estoque, Decimal("0"))
+class FiadoTests(TestCase):
+    def setUp(self):
+        self.usuario = get_user_model().objects.create_user("caixa", password="senha123")
+        self.arroz = Produto.objects.create(
+            nome="Arroz",
+            preco_custo=Decimal("6.00"),
+            preco_venda=Decimal("10.00"),
+            estoque=Decimal("100"),
+        )
+        self.cliente = Cliente.objects.create(
+            nome="Dona Maria", limite_credito=Decimal("50.00")
+        )
+
+    def vender_fiado(self, quantidade):
+        return registrar_venda(
+            self.usuario,
+            "fiado",
+            [(self.arroz.pk, Decimal(quantidade))],
+            cliente=self.cliente,
+        )
+
+    def test_fiado_exige_cliente(self):
+        with self.assertRaises(FiadoInvalido):
+            registrar_venda(self.usuario, "fiado", [(self.arroz.pk, Decimal("1"))])
+
+        self.assertEqual(Venda.objects.count(), 0)
+
+    def test_fiado_dentro_do_limite_aumenta_o_saldo(self):
+        self.vender_fiado("3")
+
+        self.assertEqual(self.cliente.saldo_devedor, Decimal("30.00"))
+
+    def test_fiado_acima_do_limite_e_recusado_e_desfeito(self):
+        self.vender_fiado("4")  # deve R$ 40
+
+        with self.assertRaises(LimiteExcedido):
+            self.vender_fiado("2")  # iria a R$ 60, limite é R$ 50
+
+        self.arroz.refresh_from_db()
+        self.assertEqual(self.arroz.estoque, Decimal("96"))
+        self.assertEqual(self.cliente.saldo_devedor, Decimal("40.00"))
+        self.assertEqual(Venda.objects.count(), 1)
+
+    def test_pagamento_reduz_o_saldo_e_libera_credito(self):
+        self.vender_fiado("4")  # deve R$ 40
+        PagamentoFiado.objects.create(cliente=self.cliente, valor=Decimal("30.00"))
+
+        self.assertEqual(self.cliente.saldo_devedor, Decimal("10.00"))
+
+        self.vender_fiado("4")  # R$ 10 + R$ 40 = R$ 50, exatamente o limite
+        self.assertEqual(self.cliente.saldo_devedor, Decimal("50.00"))
+
+    def test_venda_a_vista_nao_entra_na_divida(self):
+        registrar_venda(self.usuario, "pix", [(self.arroz.pk, Decimal("3"))])
+
+        self.assertEqual(self.cliente.saldo_devedor, Decimal("0"))

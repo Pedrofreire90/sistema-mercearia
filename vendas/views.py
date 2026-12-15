@@ -5,7 +5,7 @@ from django.views.decorators.http import require_POST
 
 from .carrinho import Carrinho
 from .forms import ItemForm, PagamentoForm
-from .services import EstoqueInsuficiente, registrar_venda
+from .services import EstoqueInsuficiente, registrar_venda, FiadoInvalido
 
 
 def _render_caixa(request, carrinho, item_form=None, pagamento_form=None):
@@ -71,7 +71,7 @@ def finalizar(request):
         venda = registrar_venda(
             request.user, form.cleaned_data["forma_pagamento"], carrinho.para_registro()
         )
-    except EstoqueInsuficiente as erro:
+    except (EstoqueInsuficiente, FiadoInvalido) as erro:
         messages.error(request, str(erro))
         return redirect("caixa")
 
