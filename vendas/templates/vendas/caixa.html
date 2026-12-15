@@ -6,11 +6,51 @@
 </head>
 <body>
   <h1>Caixa</h1>
+
   {% for m in messages %}<p><strong>{{ m }}</strong></p>{% endfor %}
-  <form method="post">
+
+  <h2>Adicionar produto</h2>
+  <form method="post" action="{% url 'adicionar' %}">
     {% csrf_token %}
-    {{ form.as_p }}
-    <button type="submit">Finalizar venda</button>
+    {{ item_form.as_p }}
+    <button type="submit">Adicionar</button>
   </form>
+
+  <h2>Carrinho</h2>
+  {% if linhas %}
+    <table border="1" cellpadding="6">
+      <tr>
+        <th>Produto</th><th>Qtd</th><th>Preço</th><th>Subtotal</th><th></th>
+      </tr>
+      {% for l in linhas %}
+      <tr>
+        <td>{{ l.produto.nome }}</td>
+        <td>{{ l.quantidade }}</td>
+        <td>R$ {{ l.produto.preco_venda }}</td>
+        <td>R$ {{ l.subtotal }}</td>
+        <td>
+          <form method="post" action="{% url 'remover' l.produto.pk %}">
+            {% csrf_token %}
+            <button type="submit">Remover</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+    <h3>Total: R$ {{ total }}</h3>
+
+    <form method="post" action="{% url 'finalizar' %}">
+      {% csrf_token %}
+      {{ pagamento_form.as_p }}
+      <button type="submit">Finalizar venda</button>
+    </form>
+
+    <form method="post" action="{% url 'limpar' %}">
+      {% csrf_token %}
+      <button type="submit">Esvaziar carrinho</button>
+    </form>
+  {% else %}
+    <p>O carrinho está vazio.</p>
+  {% endif %}
 </body>
 </html>

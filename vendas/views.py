@@ -1,24 +1,80 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
-from .forms import VendaForm
-from .services import registrar_venda, EstoqueInsuficiente
+from django.views.decorators.http import require_POST
+
+from .carrinho import Carrinho
+from .forms import ItemForm, PagamentoForm
+from .services import EstoqueInsuficiente, registrar_venda
+
+
+def _render_caixa(request, carrinho, item_form=None, pagamento_form=None):
+    contexto = {
+        "item_form": item_form or ItemForm(),
+        "pagamento_form": pagamento_form or PagamentoForm(),
+        "linhas": carrinho.linhas(),
+        "total": carrinho.total(),
+    }
+    return render(request, "vendas/caixa.html", contexto)
+
 
 @login_required
 def caixa(request):
-    form = VendaForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        dados = form.cleaned_data
-        try:
-            venda = registrar_venda(
-                request.user,
-                dados["forma_pagamento"],
-                [(dados["produto"].pk, dados["quantidade"])],
+    return _render_caixa(request, Carrinho(request.session))
+
+
+@login_required
+@require_POST
+def adicionar(request):
+    carrinho = Carrinho(request.session)
+    form = ItemForm(request.POST)
+    if form.is_valid():
+        produto = form.cleaned_data["produto"]
+        quantidade = form.cleaned_data["quantidade"]
+        if carrinho.quantidade_de(produto) + quantidade > produto.estoque:
+            form.add_error(
+                "quantidade", f"Estoque insuficiente: restam {produto.estoque}."
             )
-        except EstoqueInsuficiente as erro:
-            form.add_error(None, str(erro))
         else:
-            messages.success(request, f"Venda {venda.pk} registrada. Total: R$ {venda.total}")
+            carrinho.adicionar(produto, quantidade)
             return redirect("caixa")
-    return render(request, "vendas/caixa.html", {"form": form})
-# Create your views here.
+    return _render_caixa(request, carrinho, item_form=form)
+
+
+@login_required
+@require_POST
+def remover(request, produto_id):
+    Carrinho(request.session).remover(produto_id)
+    return redirect("caixa")
+
+
+@login_required
+@require_POST
+def limpar(request):
+    Carrinho(request.session).limpar()
+    return redirect("caixa")
+
+
+@login_required
+@require_POST
+def finalizar(request):
+    carrinho = Carrinho(request.session)
+    if not carrinho.itens:
+        messages.error(request, "O carrinho está vazio.")
+        return redirect("caixa")
+
+    form = PagamentoForm(request.POST)
+    if not form.is_valid():
+        return _render_caixa(request, carrinho, pagamento_form=form)
+
+    try:
+        venda = registrar_venda(
+            request.user, form.cleaned_data["forma_pagamento"], carrinho.para_registro()
+        )
+    except EstoqueInsuficiente as erro:
+        messages.error(request, str(erro))
+        return redirect("caixa")
+
+    carrinho.limpar()
+    messages.success(request, f"Venda {venda.pk} registrada. Total: R$ {venda.total}")
+    return redirect("caixa")
