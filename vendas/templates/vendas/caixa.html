@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <title>Caixa</title>
+</head>
+<body>
+  <h1>Caixa</h1>
+  {% for m in messages %}<p><strong>{{ m }}</strong></p>{% endfor %}
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Finalizar venda</button>
+  </form>
+</body>
+</html>
