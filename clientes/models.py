@@ -1,5 +1,6 @@
 from decimal import Decimal
 from django.db import models
+from django.core.exceptions import ValidationError
 
 
 class Cliente(models.Model):
@@ -33,3 +34,11 @@ class PagamentoFiado(models.Model):
 
     def __str__(self):
         return f"{self.cliente} pagou R$ {self.valor}"
+    
+    def clean(self):
+        if self.cliente_id and self.valor is not None:
+            saldo = self.cliente.saldo_devedor
+            if self.valor > saldo:
+                raise ValidationError(
+                    f"O cliente deve apenas R$ {saldo}. O pagamento não pode ser maior."
+                )
