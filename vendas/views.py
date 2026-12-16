@@ -69,7 +69,10 @@ def finalizar(request):
 
     try:
         venda = registrar_venda(
-            request.user, form.cleaned_data["forma_pagamento"], carrinho.para_registro()
+            request.user,
+            form.cleaned_data["forma_pagamento"],
+            carrinho.para_registro(),
+            cliente=form.cleaned_data["cliente"],
         )
     except (EstoqueInsuficiente, FiadoInvalido) as erro:
         messages.error(request, str(erro))

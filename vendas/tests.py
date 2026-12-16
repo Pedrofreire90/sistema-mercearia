@@ -6,6 +6,7 @@ from clientes.models import Cliente, PagamentoFiado
 from produtos.models import Produto
 from .models import ItemVenda, Venda
 from .services import EstoqueInsuficiente, registrar_venda, FiadoInvalido, LimiteExcedido
+from .forms import PagamentoForm
 
 
 class RegistrarVendaTests(TestCase):
@@ -140,3 +141,15 @@ class FiadoTests(TestCase):
         registrar_venda(self.usuario, "pix", [(self.arroz.pk, Decimal("3"))])
 
         self.assertEqual(self.cliente.saldo_devedor, Decimal("0"))
+        
+class PagamentoFormTests(TestCase):
+    def test_fiado_sem_cliente_e_invalido(self):
+        form = PagamentoForm({"forma_pagamento": "fiado"})
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("cliente", form.errors)
+
+    def test_pix_nao_exige_cliente(self):
+        form = PagamentoForm({"forma_pagamento": "pix"})
+
+        self.assertTrue(form.is_valid())

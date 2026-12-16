@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <title>Clientes devendo</title>
+</head>
+<body>
+  <h1>Clientes devendo</h1>
+  <p><a href="{% url 'caixa' %}">Voltar ao caixa</a> |
+     <a href="{% url 'pagamento' %}">Registrar pagamento</a></p>
+
+  {% for m in messages %}<p><strong>{{ m }}</strong></p>{% endfor %}
+
+  {% if clientes %}
+    <table border="1" cellpadding="6">
+      <tr>
+        <th>Cliente</th><th>Telefone</th><th>Deve</th><th>Limite</th><th></th>
+      </tr>
+      {% for c in clientes %}
+      <tr>
+        <td>{{ c.nome }}</td>
+        <td>{{ c.telefone }}</td>
+        <td>R$ {{ c.saldo_devedor }}</td>
+        <td>R$ {{ c.limite_credito }}</td>
+        <td><a href="{% url 'pagamento' %}?cliente={{ c.pk }}">Registrar pagamento</a></td>
+      </tr>
+      {% endfor %}
+    </table>
+  {% else %}
+    <p>Ninguém está devendo.</p>
+  {% endif %}
+</body>
+</html>
