@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <title>Painel</title>
+</head>
+<body>
+  <h1>Painel — {{ hoje|date:"d/m/Y" }}</h1>
+  <p><a href="{% url 'caixa' %}">Voltar ao caixa</a> |
+     <a href="{% url 'devedores' %}">Clientes devendo</a></p>
+
+  <h2>Vendas de hoje</h2>
+  <p>{{ resumo.quantidade }} venda(s), total
+     <strong>R$ {{ resumo.total|floatformat:2 }}</strong></p>
+  <p>Lucro estimado: <strong>R$ {{ resumo.lucro|floatformat:2 }}</strong></p>
+
+  <table border="1" cellpadding="6">
+    <tr><th>Forma de pagamento</th><th>Vendas</th><th>Total</th></tr>
+    {% for f in resumo.por_forma %}
+    <tr>
+      <td>{{ f.nome }}</td>
+      <td>{{ f.quantidade }}</td>
+      <td>R$ {{ f.total|floatformat:2 }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  <h2>Estoque baixo</h2>
+  {% if estoque_baixo %}
+    <table border="1" cellpadding="6">
+      <tr><th>Produto</th><th>Estoque</th><th>Mínimo</th></tr>
+      {% for p in estoque_baixo %}
+      <tr>
+        <td>{{ p.nome }}</td>
+        <td>{{ p.estoque }}</td>
+        <td>{{ p.estoque_minimo }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  {% else %}
+    <p>Nenhum produto abaixo do estoque mínimo.</p>
+  {% endif %}
+
+  <h2>Fiado a receber</h2>
+  <p><strong>R$ {{ a_receber|floatformat:2 }}</strong></p>
+</body>
+</html>

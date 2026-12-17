@@ -7,6 +7,9 @@ from produtos.models import Produto
 from .models import ItemVenda, Venda
 from .services import EstoqueInsuficiente, registrar_venda, FiadoInvalido, LimiteExcedido
 from .forms import PagamentoForm
+from datetime import timedelta
+from django.utils import timezone
+from .relatorios import produtos_com_estoque_baixo, resumo_do_dia, total_a_receber
 
 
 class RegistrarVendaTests(TestCase):
@@ -185,3 +188,83 @@ class AcessoTests(TestCase):
 
         self.assertEqual(resposta.status_code, 302)
         self.assertIn("/admin/login/", resposta.url)
+
+class PainelTests(TestCase):
+    def setUp(self):
+        self.usuario = get_user_model().objects.create_user("dono", password="senha123")
+        self.arroz = Produto.objects.create(
+            nome="Arroz",
+            preco_custo=Decimal("6.00"),
+            preco_venda=Decimal("10.00"),
+            estoque=Decimal("100"),
+            estoque_minimo=Decimal("5"),
+        )
+
+    def test_resumo_soma_vendas_e_lucro(self):
+        registrar_venda(self.usuario, "pix", [(self.arroz.pk, Decimal("2"))])
+        registrar_venda(self.usuario, "dinheiro", [(self.arroz.pk, Decimal("1"))])
+
+        resumo = resumo_do_dia(timezone.localdate())
+
+        self.assertEqual(resumo["quantidade"], 2)
+        self.assertEqual(resumo["total"], Decimal("30.00"))  # 20 + 10
+        self.assertEqual(resumo["lucro"], Decimal("12.00"))  # 30 - (12 + 6)
+
+    def test_resumo_separa_por_forma_de_pagamento(self):
+        registrar_venda(self.usuario, "pix", [(self.arroz.pk, Decimal("2"))])
+        registrar_venda(self.usuario, "dinheiro", [(self.arroz.pk, Decimal("1"))])
+
+        formas = {f["codigo"]: f for f in resumo_do_dia(timezone.localdate())["por_forma"]}
+
+        self.assertEqual(formas["pix"]["total"], Decimal("20.00"))
+        self.assertEqual(formas["dinheiro"]["quantidade"], 1)
+        self.assertEqual(formas["cartao"]["quantidade"], 0)
+
+    def test_custo_fica_gravado_no_item(self):
+        venda = registrar_venda(self.usuario, "pix", [(self.arroz.pk, Decimal("1"))])
+
+        self.arroz.preco_custo = Decimal("9.00")
+        self.arroz.save()
+
+        self.assertEqual(venda.itens.get().custo_unitario, Decimal("6.00"))
+        self.assertEqual(venda.custo, Decimal("6.00"))
+
+    def test_vendas_de_outro_dia_nao_entram_no_resumo_de_hoje(self):
+        registrar_venda(self.usuario, "pix", [(self.arroz.pk, Decimal("1"))])
+        Venda.objects.update(data=timezone.now() - timedelta(days=1))
+
+        self.assertEqual(resumo_do_dia(timezone.localdate())["quantidade"], 0)
+
+    def test_estoque_baixo_inclui_o_que_esta_no_minimo(self):
+        self.arroz.estoque = Decimal("5")  # igual ao mínimo
+        self.arroz.save()
+        Produto.objects.create(
+            nome="Leite",
+            preco_custo=Decimal("4.00"),
+            preco_venda=Decimal("6.00"),
+            estoque=Decimal("50"),
+            estoque_minimo=Decimal("5"),
+        )
+
+        nomes = list(produtos_com_estoque_baixo().values_list("nome", flat=True))
+
+        self.assertEqual(nomes, ["Arroz"])
+
+    def test_total_a_receber_desconta_os_pagamentos(self):
+        cliente = Cliente.objects.create(nome="Dona Maria", limite_credito=Decimal("100"))
+        registrar_venda(
+            self.usuario, "fiado", [(self.arroz.pk, Decimal("3"))], cliente=cliente
+        )
+        PagamentoFiado.objects.create(cliente=cliente, valor=Decimal("10.00"))
+
+        self.assertEqual(total_a_receber(), Decimal("20.00"))
+
+    def test_painel_exige_login(self):
+        resposta = self.client.get("/painel/")
+
+        self.assertRedirects(resposta, "/login/?next=/painel/")
+
+    def test_painel_abre_para_usuario_logado(self):
+        self.client.login(username="dono", password="senha123")
+
+        self.assertEqual(self.client.get("/painel/").status_code, 200)

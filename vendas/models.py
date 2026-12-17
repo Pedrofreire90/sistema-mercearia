@@ -21,6 +21,10 @@ class Venda(models.Model):
     def total(self):
         return sum((item.subtotal for item in self.itens.all()), Decimal("0"))
 
+    @property
+    def custo(self):
+        return sum((item.custo for item in self.itens.all()), Decimal("0"))
+
     def __str__(self):
         return f"Venda {self.pk}"
 
@@ -29,7 +33,13 @@ class ItemVenda(models.Model):
     produto = models.ForeignKey(Produto, on_delete=models.PROTECT)
     quantidade = models.DecimalField(max_digits=10, decimal_places=3)
     preco_unitario = models.DecimalField(max_digits=10, decimal_places=2)
+    custo_unitario = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+
 
     @property
     def subtotal(self):
         return (self.quantidade * self.preco_unitario).quantize(Decimal("0.01"))
+
+    @property
+    def custo(self):
+        return (self.quantidade * self.custo_unitario).quantize(Decimal("0.01"))

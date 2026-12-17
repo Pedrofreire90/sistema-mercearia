@@ -6,6 +6,9 @@ from django.views.decorators.http import require_POST
 from .carrinho import Carrinho
 from .forms import ItemForm, PagamentoForm
 from .services import EstoqueInsuficiente, registrar_venda, FiadoInvalido
+from django.utils import timezone
+
+from .relatorios import produtos_com_estoque_baixo, resumo_do_dia, total_a_receber
 
 
 def _render_caixa(request, carrinho, item_form=None, pagamento_form=None):
@@ -81,3 +84,14 @@ def finalizar(request):
     carrinho.limpar()
     messages.success(request, f"Venda {venda.pk} registrada. Total: R$ {venda.total}")
     return redirect("caixa")
+
+@login_required
+def painel(request):
+    hoje = timezone.localdate()
+    contexto = {
+        "hoje": hoje,
+        "resumo": resumo_do_dia(hoje),
+        "estoque_baixo": produtos_com_estoque_baixo(),
+        "a_receber": total_a_receber(),
+    }
+    return render(request, "vendas/painel.html", contexto)

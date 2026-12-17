@@ -41,6 +41,7 @@ def registrar_venda(usuario, forma_pagamento, itens, cliente=None):
             produto=produto,
             quantidade=quantidade,
             preco_unitario=produto.preco_venda,
+            custo_unitario=produto.preco_custo,
         )
         produto.estoque -= quantidade
         produto.save(update_fields=["estoque"])
