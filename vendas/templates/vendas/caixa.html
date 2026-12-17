@@ -6,6 +6,11 @@
 </head>
 <body>
   <h1>Caixa</h1>
+  <form method="post" action="{% url 'logout' %}">
+    {% csrf_token %}
+    Atendente: <strong>{{ request.user.username }}</strong>
+    <button type="submit">Sair</button>
+  </form>
   <p><a href="{% url 'devedores' %}">Clientes devendo</a></p>
 
   {% for m in messages %}<p><strong>{{ m }}</strong></p>{% endfor %}

@@ -153,3 +153,35 @@ class PagamentoFormTests(TestCase):
         form = PagamentoForm({"forma_pagamento": "pix"})
 
         self.assertTrue(form.is_valid())
+        
+class AcessoTests(TestCase):
+    def setUp(self):
+        get_user_model().objects.create_user("ana", password="senha123")
+
+    def test_caixa_exige_login(self):
+        resposta = self.client.get("/caixa/")
+
+        self.assertRedirects(resposta, "/login/?next=/caixa/")
+
+    def test_login_leva_ao_caixa(self):
+        resposta = self.client.post(
+            "/login/", {"username": "ana", "password": "senha123"}
+        )
+
+        self.assertRedirects(resposta, "/caixa/")
+
+    def test_senha_errada_nao_entra(self):
+        resposta = self.client.post(
+            "/login/", {"username": "ana", "password": "errada"}
+        )
+
+        self.assertEqual(resposta.status_code, 200)
+        self.assertEqual(self.client.get("/caixa/").status_code, 302)
+
+    def test_atendente_nao_acessa_o_admin(self):
+        self.client.login(username="ana", password="senha123")
+
+        resposta = self.client.get("/admin/")
+
+        self.assertEqual(resposta.status_code, 302)
+        self.assertIn("/admin/login/", resposta.url)
