@@ -1,18 +1,17 @@
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
-
+from mercearia.permissoes import dono_required
 from .forms import PagamentoFiadoForm
 from .models import Cliente
 
 
-@login_required
+@dono_required
 def devedores(request):
     clientes = [c for c in Cliente.objects.order_by("nome") if c.saldo_devedor > 0]
     return render(request, "clientes/devedores.html", {"clientes": clientes})
 
 
-@login_required
+@dono_required
 def registrar_pagamento(request):
     form = PagamentoFiadoForm(
         request.POST or None, initial={"cliente": request.GET.get("cliente")}

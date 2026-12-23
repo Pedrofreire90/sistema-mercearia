@@ -7,7 +7,7 @@ from .carrinho import Carrinho
 from .forms import ItemForm, PagamentoForm
 from .services import EstoqueInsuficiente, registrar_venda, FiadoInvalido
 from django.utils import timezone
-
+from mercearia.permissoes import dono_required, eh_dono
 from .relatorios import produtos_com_estoque_baixo, resumo_do_dia, total_a_receber
 
 
@@ -17,6 +17,7 @@ def _render_caixa(request, carrinho, item_form=None, pagamento_form=None):
         "pagamento_form": pagamento_form or PagamentoForm(),
         "linhas": carrinho.linhas(),
         "total": carrinho.total(),
+        "eh_dono": eh_dono(request.user),
     }
     return render(request, "vendas/caixa.html", contexto)
 
@@ -85,7 +86,7 @@ def finalizar(request):
     messages.success(request, f"Venda {venda.pk} registrada. Total: R$ {venda.total}")
     return redirect("caixa")
 
-@login_required
+@dono_required
 def painel(request):
     hoje = timezone.localdate()
     contexto = {

@@ -1,5 +1,4 @@
 from decimal import Decimal
-
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from clientes.models import Cliente, PagamentoFiado
@@ -10,6 +9,7 @@ from .forms import PagamentoForm
 from datetime import timedelta
 from django.utils import timezone
 from .relatorios import produtos_com_estoque_baixo, resumo_do_dia, total_a_receber
+from django.contrib.auth.models import Group
 
 
 class RegistrarVendaTests(TestCase):
@@ -264,7 +264,63 @@ class PainelTests(TestCase):
 
         self.assertRedirects(resposta, "/login/?next=/painel/")
 
-    def test_painel_abre_para_usuario_logado(self):
+    def test_painel_abre_para_o_dono(self):
+        Group.objects.get(name="Dono").user_set.add(self.usuario)
         self.client.login(username="dono", password="senha123")
 
         self.assertEqual(self.client.get("/painel/").status_code, 200)
+
+        
+
+class PermissoesTests(TestCase):
+    URLS_DO_DONO = ["/painel/", "/clientes/", "/clientes/pagamento/"]
+
+    def setUp(self):
+        User = get_user_model()
+        self.atendente = User.objects.create_user("ana", password="senha123")
+        self.dono = User.objects.create_user("jose", password="senha123")
+        Group.objects.get(name="Dono").user_set.add(self.dono)
+        User.objects.create_superuser("admin", password="senha123")
+
+    def test_visitante_vai_para_o_login(self):
+        for url in self.URLS_DO_DONO:
+            with self.subTest(url=url):
+                self.assertRedirects(self.client.get(url), f"/login/?next={url}")
+
+    def test_atendente_recebe_acesso_negado(self):
+        self.client.login(username="ana", password="senha123")
+
+        for url in self.URLS_DO_DONO:
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 403)
+
+    def test_dono_acessa_as_telas(self):
+        self.client.login(username="jose", password="senha123")
+
+        for url in self.URLS_DO_DONO:
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_superusuario_acessa_as_telas(self):
+        self.client.login(username="admin", password="senha123")
+
+        for url in self.URLS_DO_DONO:
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_atendente_usa_o_caixa_sem_ver_links_do_dono(self):
+        self.client.login(username="ana", password="senha123")
+
+        resposta = self.client.get("/caixa/")
+
+        self.assertEqual(resposta.status_code, 200)
+        self.assertNotContains(resposta, "/painel/")
+        self.assertNotContains(resposta, "/clientes/")
+
+    def test_dono_ve_os_links_no_caixa(self):
+        self.client.login(username="jose", password="senha123")
+
+        resposta = self.client.get("/caixa/")
+
+        self.assertContains(resposta, "/painel/")
+        self.assertContains(resposta, "/clientes/")

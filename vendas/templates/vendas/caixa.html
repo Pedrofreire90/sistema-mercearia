@@ -11,8 +11,10 @@
     Atendente: <strong>{{ request.user.username }}</strong>
     <button type="submit">Sair</button>
   </form>
+  {% if eh_dono %}
   <p><a href="{% url 'devedores' %}">Clientes devendo</a> |
-    <a href="{% url 'painel' %}">Painel</a></p>
+     <a href="{% url 'painel' %}">Painel</a></p>
+  {% endif %}
 
   {% for m in messages %}<p><strong>{{ m }}</strong></p>{% endfor %}
 
