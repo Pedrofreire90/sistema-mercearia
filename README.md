@@ -29,8 +29,8 @@ Python 3.12, Django, SQLite (desenvolvimento).
 ## Como rodar
 
 ```bash
-git clone <URL-DO-REPOSITORIO>
-cd <PASTA-DO-PROJETO>
+git clone https://github.com/Pedrofreire90/sistema-mercearia.git
+cd sistema-mercearia
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
