@@ -1,0 +1,34 @@
+{% load static %}
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Mercearia{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/estilo.css' %}">
+</head>
+<body>
+  {% if request.user.is_authenticated %}
+  <header class="topo">
+    <span class="marca">Mercearia</span>
+    <a href="{% url 'caixa' %}">Caixa</a>
+    {% if eh_dono %}
+      <a href="{% url 'painel' %}">Painel</a>
+      <a href="{% url 'devedores' %}">Clientes devendo</a>
+    {% endif %}
+    <form method="post" action="{% url 'logout' %}">
+      {% csrf_token %}
+      <span>{{ request.user.username }}</span>
+      <button type="submit">Sair</button>
+    </form>
+  </header>
+  {% endif %}
+
+  <main>
+    {% for m in messages %}
+      <p class="mensagem {{ m.tags }}">{{ m }}</p>
+    {% endfor %}
+    {% block conteudo %}{% endblock %}
+  </main>
+</body>
+</html>

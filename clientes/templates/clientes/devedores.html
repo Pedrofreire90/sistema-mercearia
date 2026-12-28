@@ -1,18 +1,11 @@
-<!doctype html>
-<html lang="pt-br">
-<head>
-  <meta charset="utf-8">
-  <title>Clientes devendo</title>
-</head>
-<body>
+{% extends "base.html" %}
+{% block titulo %}Clientes devendo{% endblock %}
+{% block conteudo %}
   <h1>Clientes devendo</h1>
-  <p><a href="{% url 'caixa' %}">Voltar ao caixa</a> |
-     <a href="{% url 'pagamento' %}">Registrar pagamento</a></p>
-
-  {% for m in messages %}<p><strong>{{ m }}</strong></p>{% endfor %}
+  <p><a href="{% url 'pagamento' %}">Registrar pagamento</a></p>
 
   {% if clientes %}
-    <table border="1" cellpadding="6">
+    <table>
       <tr>
         <th>Cliente</th><th>Telefone</th><th>Deve</th><th>Limite</th><th></th>
       </tr>
@@ -29,5 +22,4 @@
   {% else %}
     <p>Ninguém está devendo.</p>
   {% endif %}
-</body>
-</html>
+{% endblock %}

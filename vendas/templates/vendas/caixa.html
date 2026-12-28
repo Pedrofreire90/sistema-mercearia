@@ -1,65 +1,55 @@
-<!doctype html>
-<html lang="pt-br">
-<head>
-  <meta charset="utf-8">
-  <title>Caixa</title>
-</head>
-<body>
+{% extends "base.html" %}
+{% block titulo %}Caixa{% endblock %}
+{% block conteudo %}
   <h1>Caixa</h1>
-  <form method="post" action="{% url 'logout' %}">
-    {% csrf_token %}
-    Atendente: <strong>{{ request.user.username }}</strong>
-    <button type="submit">Sair</button>
-  </form>
-  {% if eh_dono %}
-  <p><a href="{% url 'devedores' %}">Clientes devendo</a> |
-     <a href="{% url 'painel' %}">Painel</a></p>
-  {% endif %}
 
-  {% for m in messages %}<p><strong>{{ m }}</strong></p>{% endfor %}
-
-  <h2>Adicionar produto</h2>
-  <form method="post" action="{% url 'adicionar' %}">
-    {% csrf_token %}
-    {{ item_form.as_p }}
-    <button type="submit">Adicionar</button>
-  </form>
-
-  <h2>Carrinho</h2>
-  {% if linhas %}
-    <table border="1" cellpadding="6">
-      <tr>
-        <th>Produto</th><th>Qtd</th><th>Preço</th><th>Subtotal</th><th></th>
-      </tr>
-      {% for l in linhas %}
-      <tr>
-        <td>{{ l.produto.nome }}</td>
-        <td>{{ l.quantidade }}</td>
-        <td>R$ {{ l.produto.preco_venda }}</td>
-        <td>R$ {{ l.subtotal }}</td>
-        <td>
-          <form method="post" action="{% url 'remover' l.produto.pk %}">
-            {% csrf_token %}
-            <button type="submit">Remover</button>
-          </form>
-        </td>
-      </tr>
-      {% endfor %}
-    </table>
-    <h3>Total: R$ {{ total }}</h3>
-
-    <form method="post" action="{% url 'finalizar' %}">
+  <section class="cartao">
+    <h2>Adicionar produto</h2>
+    <form method="post" action="{% url 'adicionar' %}">
       {% csrf_token %}
-      {{ pagamento_form.as_p }}
-      <button type="submit">Finalizar venda</button>
+      {{ item_form.as_p }}
+      <button type="submit">Adicionar</button>
     </form>
+  </section>
 
-    <form method="post" action="{% url 'limpar' %}">
-      {% csrf_token %}
-      <button type="submit">Esvaziar carrinho</button>
-    </form>
-  {% else %}
-    <p>O carrinho está vazio.</p>
-  {% endif %}
-</body>
-</html>
+  <section class="cartao">
+    <h2>Carrinho</h2>
+    {% if linhas %}
+      <table>
+        <tr>
+          <th>Produto</th><th>Qtd</th><th>Preço</th><th>Subtotal</th><th></th>
+        </tr>
+        {% for l in linhas %}
+        <tr>
+          <td>{{ l.produto.nome }}</td>
+          <td>{{ l.quantidade }}</td>
+          <td>R$ {{ l.produto.preco_venda }}</td>
+          <td>R$ {{ l.subtotal }}</td>
+          <td>
+            <form method="post" action="{% url 'remover' l.produto.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="secundario">Remover</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </table>
+      <p class="total">Total: R$ {{ total }}</p>
+
+      <form method="post" action="{% url 'finalizar' %}">
+        {% csrf_token %}
+        {{ pagamento_form.as_p }}
+        <div class="acoes">
+          <button type="submit">Finalizar venda</button>
+        </div>
+      </form>
+
+      <form method="post" action="{% url 'limpar' %}" style="margin-top: 0.75rem;">
+        {% csrf_token %}
+        <button type="submit" class="secundario">Esvaziar carrinho</button>
+      </form>
+    {% else %}
+      <p>O carrinho está vazio.</p>
+    {% endif %}
+  </section>
+{% endblock %}

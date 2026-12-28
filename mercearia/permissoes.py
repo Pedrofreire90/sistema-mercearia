@@ -23,3 +23,6 @@ def dono_required(view):
         return view(request, *args, **kwargs)
 
     return _view
+
+def contexto_permissoes(request):
+    return {"eh_dono": eh_dono(request.user)}
