@@ -4,6 +4,8 @@ Sistema de vendas e controle de estoque para uma mercearia de bairro, feito em D
 
 Projeto de portfólio, desenvolvido com foco em regras de negócio e testes.
 
+![Testes](https://github.com/Pedrofreire90/sistema-mercearia/actions/workflows/testes.yml/badge.svg)
+
 ## Capturas de tela
 
 | Caixa | Regra de estoque |
